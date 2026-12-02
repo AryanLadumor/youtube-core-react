@@ -31,3 +31,5 @@ yarn-error.log*
 /.kilocode
 skills-lock.json
 
+AGENTS.md
+GEMINI.md

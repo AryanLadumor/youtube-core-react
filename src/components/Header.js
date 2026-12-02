@@ -19,64 +19,56 @@ const Header = () => {
   const dispatch = useDispatch();
 
 
-    // const getSearchSuggetion = useCallback(async () => {
-    // const data = await fetch(YOUTUBE_SEARCH_API + searchQuery);
-    // const json = await data.json();
-    // console.log("API CALL ==>", searchQuery);
-    // setSearchSuggestion(json[1]);
-
-    // dispatch(cacheResults({ [searchQuery]: json[1] }));
-
-
-  const getSearchSuggetion = useCallback(() => {
-    if (!searchQuery.trim()) return;
-
-    const callbackName = "jsonp_callback_" + Math.round(100000 * Math.random());
+  const getSearchSuggestion = useCallback((query) => {
+    const callbackName = `jsonp_callback_${Date.now()}_${Math.random().toString(36).slice(2)}`;
     const script = document.createElement("script");
-    script.src = `${YOUTUBE_SEARCH_API}${encodeURIComponent(searchQuery)}&callback=${callbackName}`;
+    script.src = `${YOUTUBE_SEARCH_API}${encodeURIComponent(query)}&callback=${callbackName}`;
     script.async = true;
 
+    const cleanup = () => {
+      script.remove();
+      delete window[callbackName];
+    };
+
     window[callbackName] = (data) => {
-      console.log("JSONP API CALL ==>", searchQuery);
+      console.log("JSONP API CALL ==>", query);
       const suggestions = data[1] || [];
       setSearchSuggestion(suggestions);
-      dispatch(cacheResults({ [searchQuery]: suggestions }));
-      
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-      delete window[callbackName];
+      dispatch(cacheResults({ [query]: suggestions }));
+      cleanup();
     };
 
     script.onerror = () => {
-      console.error("JSONP script load failed for query:", searchQuery);
-      if (document.body.contains(script)) {
-        document.body.removeChild(script);
-      }
-      delete window[callbackName];
+      console.error("JSONP script load failed for query:", query);
+      cleanup();
     };
 
     document.body.appendChild(script);
-  }, [dispatch, searchQuery]);
+    return cleanup;
+  }, [dispatch]);
 
   useEffect(() => {
-    if (searchQuery.trim() === "") {
+    const query = searchQuery.trim();
+
+    if (!query) {
       setSearchSuggestion([]);
       return;
     }
 
+    let cancelRequest;
     const timer = setTimeout(() => {
-      if (searchCache[searchQuery]) {
-        setSearchSuggestion(searchCache[searchQuery]);
+      if (searchCache[query]) {
+        setSearchSuggestion(searchCache[query]);
       } else {
-        getSearchSuggetion();
+        cancelRequest = getSearchSuggestion(query);
       }
     }, 200);
 
     return () => {
       clearTimeout(timer);
+      cancelRequest?.();
     };
-  }, [getSearchSuggetion, searchCache, searchQuery]);
+  }, [getSearchSuggestion, searchCache, searchQuery]);
 
   const toggleMenuHandler = () => {
     dispatch(toogleSidebar());
